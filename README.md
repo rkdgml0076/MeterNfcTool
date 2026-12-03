@@ -1,3 +1,231 @@
+### 2026-11-26 GitHub Commit
+#### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
+## 작업 환경 설정
+- 개발 환경(Code Editer) Android Studio 사용 <br>
+- MyApplication 기본 양식대로 Project 생성
+- Github 와 연동 및 git 활용을 위하여 git Download
+  Android Studio는 기본적으로 Git과 GitHub가 Plugins 되어있음
+- 코드 결과물 확인은 Clean and Assemble Project with Tests로 매번 빌드하여 확인중
+별도의 동작 결과 방법을 찾을 시 추후 기술
+- APK 파일 경로: 사용자디렉토리\AndroidStudioProjects\MyApplication\app\build\outputs\apk\debug\app-debug.apk
+
+
+## 계정별 화면 / A113 미리보기
+<br>
+관리자 계정과 사용자 계정을 비밀번호로 나눈다. 사용자 화면에는 명령어와 원본 Payload를 표시하지 않는다. 앱 버전은 1.3.4 (versionCode 9) 유지
+
+### LoginScreen(kotlin)
+```kotlin
+val isAdmin = id == "ntmore" && password == "관리자 비밀번호"
+val isUser = id == "ntmore" && password == "사용자 비밀번호"
+LoginBiometric.setAdmin(context, isAdmin)
+onLoginSuccess(canUseFingerprint, isAdmin)
+```
+
+<br>
+
+### 진행 내용
+**계정별 화면 / A113 미리보기**
+1. 아이디는 같고 비밀번호로 관리자와 사용자를 나눈다. 지문 로그인은 마지막 비밀번호 로그인 계정을 따른다
+2. 사용자 화면의 메뉴, 확인 창, 안내에는 A101~A113과 전송 명령을 표시하지 않는다. 관리자 화면에는 그대로 표시한다
+3. 사용자 계정의 NFC Read 결과에서는 원본 Payload를 표시하지 않는다
+4. A113 미리보기는 선택한 방향만 표시한다. 양수는 `+2.1 ton`, 음수는 `-2.1 ton`. 전송 시 선택하지 않은 쪽은 `0000`
+<br>
+---
+
+### 2026-11-24 GitHub Commit
+#### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
+## 작업 환경 설정
+- 개발 환경(Code Editer) Android Studio 사용 <br>
+- MyApplication 기본 양식대로 Project 생성
+- Github 와 연동 및 git 활용을 위하여 git Download
+  Android Studio는 기본적으로 Git과 GitHub가 Plugins 되어있음
+- 코드 결과물 확인은 Clean and Assemble Project with Tests로 매번 빌드하여 확인중
+별도의 동작 결과 방법을 찾을 시 추후 기술
+- APK 파일 경로: 사용자디렉토리\AndroidStudioProjects\MyApplication\app\build\outputs\apk\debug\app-debug.apk
+
+
+## Ver 1.3.4 / A113 보정 0.1 ton
+<br>
+보정 입력 1을 0.1 ton으로 보고, 전송값 0001이 A11300010000이 되게 맞춘다. 앱 버전은 1.3.4 (versionCode 9)
+
+### app/build.gradle.kts
+```kotlin
+        versionCode = 9
+        versionName = "1.3.4"
+```
+
+### A113Command(kotlin)
+```kotlin
+object A113Command {
+    const val PREFIX = "A113"
+    // 입력 1 -> 0001, 화면 +0.1 ton. 선택하지 않은 방향은 0000
+    // 소수 입력은 받지 않는다. 음수는 숫자 앞에 - 를 붙인다
+}
+```
+
+<br>
+
+### 진행 내용
+**Ver 1.3.4**
+1. 보정 1칸은 0.1 ton이다. 입력 1은 +0.1 ton이고 전송 내용은 `A11300010000`
+2. `0.` 같은 소수 입력은 받지 않는다. 10은 1.0 ton, 100은 10.0 ton
+3. 음수는 `-1`처럼 앞에 `-`를 붙여 입력한다
+4. 안내 문구에는 명령 이름을 넣지 않는다. 음수로 내리면 검침값이 0까지만 줄어든다고 안내한다
+5. 한 번에 보낼 수 있는 최대 보정은 6553.5 ton
+<br>
+---
+
+### 2026-11-19 GitHub Commit
+#### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
+## 작업 환경 설정
+- 개발 환경(Code Editer) Android Studio 사용 <br>
+- MyApplication 기본 양식대로 Project 생성
+- Github 와 연동 및 git 활용을 위하여 git Download
+  Android Studio는 기본적으로 Git과 GitHub가 Plugins 되어있음
+- 코드 결과물 확인은 Clean and Assemble Project with Tests로 매번 빌드하여 확인중
+별도의 동작 결과 방법을 찾을 시 추후 기술
+- APK 파일 경로: 사용자디렉토리\AndroidStudioProjects\MyApplication\app\build\outputs\apk\debug\app-debug.apk
+
+
+## Ver 1.3.3 / 지문 로그인, A113 보정값
+<br>
+아이디와 비밀번호 로그인 뒤에 이 기기의 지문으로 다시 들어올 수 있게 했다. A113은 양수 또는 음수 보정 하나만 전송한다. 앱 버전은 1.3.3 (versionCode 8)
+
+### app/build.gradle.kts
+```kotlin
+        versionCode = 8
+        versionName = "1.3.3"
+```
+
+### A113Command(kotlin)
+```kotlin
+object A113Command {
+    const val PREFIX = "A113"
+    // 양수와 음수 중 하나만 전송한다. 기본값은 0
+}
+```
+
+<br>
+
+### 진행 내용
+**Ver 1.3.3**
+1. 아이디와 비밀번호로 한 번 로그인하면 다음 실행부터 지문 로그인을 쓸 수 있다. 허용 표시는 앱 데이터에 남아서 업데이트 후에도 유지된다
+2. 비밀번호 로그인 직후 메인 화면에 다음 실행부터 지문으로 로그인할 수 있다는 안내를 표시한다
+3. A101 쓰기 완료 시 단말기 파란색 LED가 1초 간격으로 깜빡이면 NFC 모드에 들어온 것이라는 안내를 표시한다
+4. A113 보정값 메뉴를 추가했다. 양수와 음수 중 하나만 고르고 기본값은 0이다
+5. 음수 보정은 검침값이 0 아래로 내려가지 않게 제한한다
+<br>
+---
+
+### 2026-11-19 GitHub Commit
+#### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
+## 작업 환경 설정
+- 개발 환경(Code Editer) Android Studio 사용 <br>
+- MyApplication 기본 양식대로 Project 생성
+- Github 와 연동 및 git 활용을 위하여 git Download
+  Android Studio는 기본적으로 Git과 GitHub가 Plugins 되어있음
+- 코드 결과물 확인은 Clean and Assemble Project with Tests로 매번 빌드하여 확인중
+별도의 동작 결과 방법을 찾을 시 추후 기술
+- APK 파일 경로: 사용자디렉토리\AndroidStudioProjects\MyApplication\app\build\outputs\apk\debug\app-debug.apk
+
+
+## A109 초기화 / A111 재부팅
+<br>
+A109 메뉴 문구를 단말기 초기화로 맞추고, A111 단말기 재부팅 명령을 추가. 앱 버전은 1.3.2 (versionCode 7) 유지
+
+### A111Command(kotlin)
+```kotlin
+object A111Command {
+    const val PREFIX = "A111"
+    fun formatDisplay(): String = "단말기 재부팅"
+    fun formatPayload(): String = PREFIX
+    fun isValid(): Boolean = true
+}
+```
+
+### MeterSettingScreen(kotlin)
+```kotlin
+    REBUILD_ALL("단말기 초기화 (A109)", "A109"),
+    DEV_RESET("단말기 재부팅 (A111)", "A111"),
+```
+
+<br>
+
+### 진행 내용
+**A109 초기화 / A111 재부팅**
+1. A109 표시 문구를 `단말기 초기화`로 변경. 전송 명령은 `A109`
+2. A111 명령 클래스를 추가. 전송 명령은 `A111`, 화면 문구는 `단말기 재부팅`
+3. A101 성공 후에 A109와 A111이 함께 메뉴에 노출
+<br>
+---
+
+### 2026-11-06 GitHub Commit
+#### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
+## 작업 환경 설정
+- 개발 환경(Code Editer) Android Studio 사용 <br>
+- MyApplication 기본 양식대로 Project 생성
+- Github 와 연동 및 git 활용을 위하여 git Download
+  Android Studio는 기본적으로 Git과 GitHub가 Plugins 되어있음
+- 코드 결과물 확인은 Clean and Assemble Project with Tests로 매번 빌드하여 확인중
+별도의 동작 결과 방법을 찾을 시 추후 기술
+- APK 파일 경로: 사용자디렉토리\AndroidStudioProjects\MyApplication\app\build\outputs\apk\debug\app-debug.apk
+
+
+## Ver 1.3.2 / NFC Read 필드 해석
+<br>
+Read 결과를 필드명 아래에 값으로 보여주고, 주요 필드는 화면용 문구로 해석. 앱 버전은 1.3.2 (versionCode 7)
+
+### app/build.gradle.kts
+```kotlin
+        versionCode = 7
+        versionName = "1.3.2"
+```
+
+### NfcReadFieldParser(kotlin)
+```kotlin
+    FieldSpec("cmdByte", 1, 4, "저장정보"),
+    FieldSpec("meterNo", 5, 8, "계량기번호"),
+    FieldSpec("FinalReport", 13, 12, "최종전송시간"),
+    FieldSpec("Finalmeter", 25, 12, "최종검침시간"),
+    FieldSpec("msrCnt", 37, 2, "데이터 개수"),
+    FieldSpec("msrStdValue", 39, 8, "검침값"),
+    FieldSpec("meterCaliber", 47, 2, "구경"),
+    FieldSpec("meterStatus", 49, 2, "경보상태"),
+    FieldSpec("rsrp", 51, 4, "RSRP"),
+    FieldSpec("NoAck", 55, 2, "ACK 미수신 횟수"),
+    FieldSpec("mno", 57, 2, "통신사"),
+    FieldSpec("modem", 59, 2, "모뎀상태"),
+    FieldSpec("devVolt", 61, 2, "배터리"),
+    FieldSpec("comOnOff", 63, 2, "통신 ON/OFF상태"),
+    FieldSpec("ctnNO", 65, 8, "전화번호"),
+    FieldSpec("devFw", 73, 4, "F/W"),
+    FieldSpec("meterCode", 77, 2, "기물코드"),
+    FieldSpec("format", 79, 2, "포맷 버전"),
+```
+
+<br>
+
+### 진행 내용
+**Ver 1.3.2 / NFC Read 필드 해석**
+1. 필드명은 위에, 값은 아래에 표시. 항목 사이에 간격을 둠
+2. 저장정보 `D500` → `STOR_RES`
+3. 계량기번호 `12345678` → `12-345678`
+4. 최종전송시간, 최종검침시간은 6바이트를 `2026-11-06 20:20:00` 형식으로 표시
+5. 검침값은 리틀엔디안 정수에 소수점 3자리와 `ton`. `CD6D0D00` → `880.077 ton`
+6. 구경 `13` → `15mm`, 통신사 `98` → `LGU+`
+7. 모뎀상태 `00` → `정상`, 통신 ON/OFF상태 `01` → `ON`, `0F` → `OFF`
+8. 배터리는 hex 바이트를 10으로 나눔. `23` → `3.5V`
+9. 전화번호는 읽은 값 앞에 `01`을 붙임
+10. F/W `0102` → `V12`, `0002` → `V02`
+11. 앱 버전을 1.3.2 (versionCode 7)으로 올림
+ - 로그인 화면은 `BuildConfig.VERSION_NAME` 기준으로 `Ver 1.3.2` 표시
+  --Image 참고-- <br>
+<img width="648" height="1404" alt="Image" src="https://github.com/user-attachments/assets/6e677e33-1396-4ea1-b881-46339dd86e64" /><br>
+<img width="648" height="1404" alt="Image" src="https://github.com/user-attachments/assets/6f362afc-3afc-4a7f-a4e6-0f7ac7581e58" /><br>
+<br>
+---
+
 ### 2026-11-05 GitHub Commit
 #### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
 ## 작업 환경 설정
