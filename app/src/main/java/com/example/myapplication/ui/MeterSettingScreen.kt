@@ -38,9 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -64,7 +68,11 @@ enum class CommandType(val title: String, val prefix: String) {
     REBUILD_ALL("단말기 초기화 (A109)", "A109"),
     DEV_RESET("단말기 재부팅 (A111)", "A111"),
     CALIBRATION("보정값 설정 (A113)", "A113"),
-    NFC_READ("NFC 태그 읽기", "READ"),
+    NFC_READ("NFC 태그 읽기", "READ");
+
+    fun visibleTitle(showCommand: Boolean): String {
+        return if (showCommand) title else title.substringBefore(" (")
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,6 +102,7 @@ fun MeterSettingScreen(
     onCancelWrite: () -> Unit = {},
     isReadSession: Boolean = false,
     showFingerprintHint: Boolean = false,
+    isAdmin: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var selectedTypeName by rememberSaveable { mutableStateOf(CommandType.NFC_START.name) }
@@ -197,7 +206,7 @@ fun MeterSettingScreen(
                         .fillMaxWidth()
                         .menuAnchor(),
                     readOnly = true,
-                    value = selectedType.title,
+                    value = selectedType.visibleTitle(isAdmin),
                     onValueChange = {},
                     label = { Text("설정 메뉴 선택") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
@@ -209,7 +218,7 @@ fun MeterSettingScreen(
                 ) {
                     availableCommands.forEach { type ->
                         DropdownMenuItem(
-                            text = { Text(type.title) },
+                            text = { Text(type.visibleTitle(isAdmin)) },
                             onClick = {
                                 if (type != selectedType) {
                                     onCommandTypeChange(type)
@@ -327,16 +336,8 @@ fun MeterSettingScreen(
                     )
                 }
                 CommandType.CALIBRATION -> {
-                    val maxRaw = if (calibrationPositive) {
-                        0xFFFF
-                    } else {
-                        A113Command.maxNegativeRaw(meterValue)
-                    }
-                    val meterLabel = if (A105Command.isValid(meterValue)) {
-                        A105Command.formatDisplay(meterValue)
-                    } else {
-                        "없음"
-                    }
+                    val negativeTooLarge = !calibrationPositive &&
+                        A113Command.rawOf(calibrationValue) > A113Command.maxNegativeRaw(meterValue)
                     Text(
                         text = "보정 방향",
                         style = MaterialTheme.typography.titleMedium,
@@ -373,7 +374,11 @@ fun MeterSettingScreen(
                         }
                     }
                     Text(
-                        text = "한 방향만 전송하고 다른 값은 0입니다. 100은 10.0입니다. 음수는 A105 검침값 $meterLabel 까지만 내릴 수 있고, 최소 단위는 0.1입니다.",
+                        text = if (isAdmin) {
+                            "한 방향만 전송하고 다른 값은 0입니다. 1을 입력하면 0.1 ton이며 전송값은 0001입니다. 음수는 -를 붙여도 됩니다. 음수로 내리면 검침값은 0까지만 줄어들고, 한 번에 최대 6553.5 ton입니다."
+                        } else {
+                            "1을 입력하면 0.1 ton입니다. 음수는 -를 붙여도 됩니다. 음수로 내리면 검침값은 0까지만 줄어듭니다."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -381,16 +386,28 @@ fun MeterSettingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         value = calibrationValue,
                         onValueChange = { value ->
-                            if (value.length <= 5 && value.all { it.isDigit() } && (value.toIntOrNull() ?: 0) <= maxRaw) {
-                                onCalibrationChange(value)
+                            if (value.contains('-')) onCalibrationPositiveChange(false)
+                            val digits = value.filter { it.isDigit() }
+                            if (digits.length > 5) return@OutlinedTextField
+                            val normalized = digits.toIntOrNull()?.takeIf { it <= 0xFFFF }?.toString().orEmpty()
+                            if (digits.isEmpty() || normalized.isNotEmpty()) {
+                                onCalibrationChange(if (digits.isEmpty()) "" else normalized)
                             }
                         },
                         enabled = inputEnabled,
-                        label = { Text(if (calibrationPositive) "양수 보정" else "음수 보정") },
-                        placeholder = { Text("0") },
+                        label = { Text(if (calibrationPositive) "양수 보정 (ton)" else "음수 보정 (ton)") },
+                        placeholder = { Text("0.0") },
                         singleLine = true,
+                        visualTransformation = tenthTonTransformation(negative = !calibrationPositive),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
+                    if (negativeTooLarge) {
+                        Text(
+                            text = "이 값만큼 내리면 검침값이 0 아래로 내려갑니다.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
                 CommandType.NFC_READ -> {
                     Text(
@@ -433,7 +450,7 @@ fun MeterSettingScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     if (isReadResult) {
-                        ReadResultList(text = displayValue)
+                        ReadResultList(text = displayValue, showRawPayload = isAdmin)
                     } else {
                         Text(
                             text = displayValue,
@@ -442,19 +459,21 @@ fun MeterSettingScreen(
                             textAlign = TextAlign.Center,
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = when {
-                            !isReadCommand -> "전송 명령: $command"
-                            writeState is NfcWriteState.Success && writeState.isRead -> "길게 눌러 원하는 구간을 선택해 복사할 수 있습니다"
-                            writeState is NfcWriteState.AwaitingTag -> "태그에 폰을 대주세요"
-                            else -> "NFC Read 후 태그를 대면 여기에 표시됩니다"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
-                    )
+                    if (isReadCommand || isAdmin) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = when {
+                                !isReadCommand -> "전송 명령: $command"
+                                writeState is NfcWriteState.Success && writeState.isRead -> "길게 눌러 원하는 구간을 선택해 복사할 수 있습니다"
+                                writeState is NfcWriteState.AwaitingTag -> "태그에 폰을 대주세요"
+                                else -> "NFC Read 후 태그를 대면 여기에 표시됩니다"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
 
@@ -463,6 +482,7 @@ fun MeterSettingScreen(
                 isReadCommand = isReadCommand,
                 isReadSession = isReadSession,
                 isNfcSessionActive = isNfcSessionActive,
+                isAdmin = isAdmin,
             )
         }
 
@@ -507,13 +527,15 @@ fun MeterSettingScreen(
     if (showConfirmDialog && isValid) {
         AlertDialog(
             onDismissRequest = onDismissConfirm,
-            title = { Text(selectedType.title) },
+            title = { Text(selectedType.visibleTitle(isAdmin)) },
             text = {
                 Text(
                     if (isReadCommand) {
                         "태그에 저장된 내용을 읽어오시겠습니까?"
-                    } else {
+                    } else if (isAdmin) {
                         "다음 명령을 전송하시겠습니까?\n\n전송 명령: $command"
+                    } else {
+                        "이 설정을 단말기에 전송하시겠습니까?"
                     },
                 )
             },
@@ -530,12 +552,13 @@ fun MeterSettingScreen(
 }
 
 @Composable
-private fun ReadResultList(text: String) {
+private fun ReadResultList(text: String, showRawPayload: Boolean) {
     SelectionContainer(modifier = Modifier.fillMaxWidth()) {
     Column(modifier = Modifier.fillMaxWidth()) {
         text.split("\n\n").forEach { block ->
             val lines = block.lines().filter { it.isNotBlank() }
             if (lines.size >= 2 && lines.first() == "원본") {
+                if (!showRawPayload) return@forEach
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = lines.first(),
@@ -602,12 +625,17 @@ private fun WriteStatusCard(
     isReadCommand: Boolean,
     isReadSession: Boolean,
     isNfcSessionActive: Boolean,
+    isAdmin: Boolean,
 ) {
     val (message, containerColor, contentColor) = when (writeState) {
         NfcWriteState.Idle -> Triple(
             when {
                 isReadCommand -> "NFC Read를 누른 뒤 태그에 폰을 대주세요."
-                !isNfcSessionActive -> "먼저 NFC 모드 진입(A101)을 Write 하면 나머지 메뉴가 표시됩니다."
+                !isNfcSessionActive -> if (isAdmin) {
+                    "먼저 NFC 모드 진입(A101)을 Write 하면 나머지 메뉴가 표시됩니다."
+                } else {
+                    "먼저 NFC 모드 진입을 Write 하면 나머지 메뉴가 표시됩니다."
+                }
                 else -> "메뉴 선택 후 NFC Write를 눌러주세요."
             },
             MaterialTheme.colorScheme.surfaceVariant,
@@ -655,6 +683,44 @@ private fun WriteStatusCard(
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
         )
+    }
+}
+
+private fun tenthTonTransformation(negative: Boolean): VisualTransformation {
+    return VisualTransformation { text ->
+        val shown = A113Command.formatInput(text.text, negative && text.text.isNotEmpty())
+        TransformedText(
+            AnnotatedString(shown),
+            TenthTonOffsetMapping(text.text.length, shown.startsWith("-")),
+        )
+    }
+}
+
+private class TenthTonOffsetMapping(
+    private val length: Int,
+    private val hasSign: Boolean,
+) : OffsetMapping {
+    private val sign = if (hasSign) 1 else 0
+
+    override fun originalToTransformed(offset: Int): Int {
+        if (length == 0) return 0
+        val coerced = offset.coerceIn(0, length)
+        return if (length == 1) {
+            sign + 2 + coerced
+        } else {
+            sign + if (coerced == length) coerced + 1 else coerced
+        }
+    }
+
+    override fun transformedToOriginal(offset: Int): Int {
+        if (length == 0) return 0
+        return if (length == 1) {
+            (offset - sign - 2).coerceIn(0, length)
+        } else {
+            val shifted = (offset - sign).coerceAtLeast(0)
+            val original = if (shifted <= length - 1) shifted else shifted - 1
+            original.coerceIn(0, length)
+        }
     }
 }
 

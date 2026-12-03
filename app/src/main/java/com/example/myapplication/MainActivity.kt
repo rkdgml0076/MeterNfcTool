@@ -85,8 +85,8 @@ class MainActivity : AppCompatActivity() {
                 var calibrationValue by rememberSaveable { mutableStateOf("") }
                 var calibrationPositive by rememberSaveable { mutableStateOf(true) }
                 var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
-
                 var showFingerprintHint by rememberSaveable { mutableStateOf(false) }
+                var isAdmin by rememberSaveable { mutableStateOf(false) }
 
                 when {
                     showSplash -> {
@@ -97,8 +97,9 @@ class MainActivity : AppCompatActivity() {
                     }
                     !isLoggedIn -> {
                         LoginScreen(
-                            onLoginSuccess = { showHint ->
+                            onLoginSuccess = { showHint, admin ->
                                 showFingerprintHint = showHint
+                                isAdmin = admin
                                 isLoggedIn = true
                             },
                         )
@@ -119,6 +120,7 @@ class MainActivity : AppCompatActivity() {
                             isNfcSessionActive = isNfcSessionActive,
                             isReadSession = pendingRead,
                             showFingerprintHint = showFingerprintHint,
+                            isAdmin = isAdmin,
                             onIntegerChange = { value ->
                                 integerPart = value
                                 resetResultStateIfNeeded()
@@ -141,11 +143,6 @@ class MainActivity : AppCompatActivity() {
                             },
                             onCalibrationPositiveChange = { positive ->
                                 calibrationPositive = positive
-                                val maxRaw = if (positive) 0xFFFF else A113Command.maxNegativeRaw(meterValue)
-                                val current = calibrationValue.toIntOrNull() ?: 0
-                                if (current > maxRaw) {
-                                    calibrationValue = if (maxRaw == 0) "" else maxRaw.toString()
-                                }
                                 resetResultStateIfNeeded()
                             },
                             onCommandTypeChange = {

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun LoginScreen(
-    onLoginSuccess: (showFingerprintHint: Boolean) -> Unit,
+    onLoginSuccess: (showFingerprintHint: Boolean, isAdmin: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     var id by rememberSaveable { mutableStateOf("") }
@@ -96,12 +96,15 @@ fun LoginScreen(
 
                 Button(
                     onClick = {
-                        if ((id == "admin" && password == "admin") || (id == "ntmore" && password == "ntmore09")) {
+                        val isAdmin = id == "ntmore" && password == "geus123\$%"
+                        val isUser = id == "ntmore" && password == "ntmore09"
+                        if (isAdmin || isUser) {
+                            LoginBiometric.setAdmin(context, isAdmin)
                             val canUseFingerprint = LoginBiometric.canAuthenticate(context)
                             if (canUseFingerprint) {
                                 LoginBiometric.setEnabled(context, true)
                             }
-                            onLoginSuccess(canUseFingerprint)
+                            onLoginSuccess(canUseFingerprint, isAdmin)
                         } else {
                             loginError = true
                         }
@@ -123,7 +126,7 @@ fun LoginScreen(
                             } else {
                                 LoginBiometric.authenticate(
                                     activity = activity,
-                                    onSuccess = { onLoginSuccess(false) },
+                                    onSuccess = { onLoginSuccess(false, LoginBiometric.isAdmin(context)) },
                                     onError = { biometricError = it },
                                 )
                             }

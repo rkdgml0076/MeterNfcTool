@@ -1,3 +1,81 @@
+### 2026-11-26 GitHub Commit
+#### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
+## 작업 환경 설정
+- 개발 환경(Code Editer) Android Studio 사용 <br>
+- MyApplication 기본 양식대로 Project 생성
+- Github 와 연동 및 git 활용을 위하여 git Download
+  Android Studio는 기본적으로 Git과 GitHub가 Plugins 되어있음
+- 코드 결과물 확인은 Clean and Assemble Project with Tests로 매번 빌드하여 확인중
+별도의 동작 결과 방법을 찾을 시 추후 기술
+- APK 파일 경로: 사용자디렉토리\AndroidStudioProjects\MyApplication\app\build\outputs\apk\debug\app-debug.apk
+
+
+## 계정별 화면 / A113 미리보기
+<br>
+관리자 계정과 사용자 계정을 비밀번호로 나눈다. 사용자 화면에는 명령어와 원본 Payload를 표시하지 않는다. 앱 버전은 1.3.4 (versionCode 9) 유지
+
+### LoginScreen(kotlin)
+```kotlin
+val isAdmin = id == "ntmore" && password == "관리자 비밀번호"
+val isUser = id == "ntmore" && password == "사용자 비밀번호"
+LoginBiometric.setAdmin(context, isAdmin)
+onLoginSuccess(canUseFingerprint, isAdmin)
+```
+
+<br>
+
+### 진행 내용
+**계정별 화면 / A113 미리보기**
+1. 아이디는 같고 비밀번호로 관리자와 사용자를 나눈다. 지문 로그인은 마지막 비밀번호 로그인 계정을 따른다
+2. 사용자 화면의 메뉴, 확인 창, 안내에는 A101~A113과 전송 명령을 표시하지 않는다. 관리자 화면에는 그대로 표시한다
+3. 사용자 계정의 NFC Read 결과에서는 원본 Payload를 표시하지 않는다
+4. A113 미리보기는 선택한 방향만 표시한다. 양수는 `+2.1 ton`, 음수는 `-2.1 ton`. 전송 시 선택하지 않은 쪽은 `0000`
+<br>
+---
+
+### 2026-11-24 GitHub Commit
+#### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
+## 작업 환경 설정
+- 개발 환경(Code Editer) Android Studio 사용 <br>
+- MyApplication 기본 양식대로 Project 생성
+- Github 와 연동 및 git 활용을 위하여 git Download
+  Android Studio는 기본적으로 Git과 GitHub가 Plugins 되어있음
+- 코드 결과물 확인은 Clean and Assemble Project with Tests로 매번 빌드하여 확인중
+별도의 동작 결과 방법을 찾을 시 추후 기술
+- APK 파일 경로: 사용자디렉토리\AndroidStudioProjects\MyApplication\app\build\outputs\apk\debug\app-debug.apk
+
+
+## Ver 1.3.4 / A113 보정 0.1 ton
+<br>
+보정 입력 1을 0.1 ton으로 보고, 전송값 0001이 A11300010000이 되게 맞춘다. 앱 버전은 1.3.4 (versionCode 9)
+
+### app/build.gradle.kts
+```kotlin
+        versionCode = 9
+        versionName = "1.3.4"
+```
+
+### A113Command(kotlin)
+```kotlin
+object A113Command {
+    const val PREFIX = "A113"
+    // 입력 1 -> 0001, 화면 +0.1 ton. 선택하지 않은 방향은 0000
+    // 소수 입력은 받지 않는다. 음수는 숫자 앞에 - 를 붙인다
+}
+```
+
+<br>
+
+### 진행 내용
+**Ver 1.3.4**
+1. 보정 1칸은 0.1 ton이다. 입력 1은 +0.1 ton이고 전송 내용은 `A11300010000`
+2. `0.` 같은 소수 입력은 받지 않는다. 10은 1.0 ton, 100은 10.0 ton
+3. 음수는 `-1`처럼 앞에 `-`를 붙여 입력한다
+4. 안내 문구에는 명령 이름을 넣지 않는다. 음수로 내리면 검침값이 0까지만 줄어든다고 안내한다
+5. 한 번에 보낼 수 있는 최대 보정은 6553.5 ton
+<br>
+---
+
 ### 2026-11-19 GitHub Commit
 #### 본 어플리케이션을 개발하기 위한 기본 작업 환경과 코드 프레임
 ## 작업 환경 설정
@@ -24,8 +102,7 @@
 ```kotlin
 object A113Command {
     const val PREFIX = "A113"
-    // 양수 100 -> 0064, 화면 +10.0. 선택하지 않은 방향은 0000
-    // 음수는 A105 검침값보다 더 내리지 않는다. 최소 단위는 0.1
+    // 양수와 음수 중 하나만 전송한다. 기본값은 0
 }
 ```
 
@@ -36,8 +113,8 @@ object A113Command {
 1. 아이디와 비밀번호로 한 번 로그인하면 다음 실행부터 지문 로그인을 쓸 수 있다. 허용 표시는 앱 데이터에 남아서 업데이트 후에도 유지된다
 2. 비밀번호 로그인 직후 메인 화면에 다음 실행부터 지문으로 로그인할 수 있다는 안내를 표시한다
 3. A101 쓰기 완료 시 단말기 파란색 LED가 1초 간격으로 깜빡이면 NFC 모드에 들어온 것이라는 안내를 표시한다
-4. A113 보정값은 양수와 음수 중 하나만 고른다. 100은 +10.0, 20은 -2.0. 기본값은 0
-5. 음수 보정은 A105에 입력한 검침값까지만 내릴 수 있다
+4. A113 보정값 메뉴를 추가했다. 양수와 음수 중 하나만 고르고 기본값은 0이다
+5. 음수 보정은 검침값이 0 아래로 내려가지 않게 제한한다
 <br>
 ---
 

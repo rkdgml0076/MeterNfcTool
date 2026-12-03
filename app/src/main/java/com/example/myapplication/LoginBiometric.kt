@@ -10,6 +10,7 @@ import androidx.fragment.app.FragmentActivity
 object LoginBiometric {
     private const val PREFS = "login_prefs"
     private const val KEY_ENABLED = "fingerprint_login_enabled"
+    private const val KEY_ADMIN = "last_login_is_admin"
     private const val AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_WEAK
 
     fun isEnabled(context: Context): Boolean =
@@ -17,6 +18,13 @@ object LoginBiometric {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun isAdmin(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ADMIN, false)
+
+    fun setAdmin(context: Context, admin: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ADMIN, admin).apply()
     }
 
     /** 이 기기에 지문 센서가 있고, 등록된 지문이 있을 때 true. */
